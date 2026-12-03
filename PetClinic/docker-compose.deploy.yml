@@ -1,0 +1,31 @@
+services:
+  migrate:
+    profiles: ["tools"]
+    build:
+      context: ./backend
+      target: migration
+    environment:
+      DATABASE_URL: ${DEPLOY_DATABASE_URL:?Set DEPLOY_DATABASE_URL}
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      TRUST_PROXY: 1
+      CLIENT_URL: ${DEPLOY_ORIGIN:?Set DEPLOY_ORIGIN to your HTTPS site origin}
+      DATABASE_URL: ${DEPLOY_DATABASE_URL:?Set DEPLOY_DATABASE_URL}
+      JWT_SECRET: ${DEPLOY_JWT_SECRET:?Set DEPLOY_JWT_SECRET}
+      GOOGLE_CLIENT_ID: ${DEPLOY_GOOGLE_CLIENT_ID:?Set DEPLOY_GOOGLE_CLIENT_ID}
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${DEPLOY_GOOGLE_CLIENT_ID:?Set DEPLOY_GOOGLE_CLIENT_ID}
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:${DEPLOY_WEB_PORT:-8080}:80"

@@ -1,0 +1,172 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  VET
+  ADMIN
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  fullName     String
+  email        String   @unique
+  passwordHash String?
+  googleId     String?  @unique
+  role         Role     @default(OWNER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  disabledAt   DateTime?
+  pets         Pet[]
+  veterinarian Veterinarian?
+  reminderReads ReminderRead[]
+
+  @@map("users")
+}
+
+enum Species {
+  DOG
+  CAT
+  RABBIT
+  BIRD
+  OTHER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  UNKNOWN
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  REJECTED
+}
+
+enum ReminderState {
+  UPCOMING
+  OVERDUE
+}
+
+model Pet {
+  id           Int       @id @default(autoincrement())
+  ownerId      Int
+  owner        User      @relation(fields: [ownerId], references: [id])
+  name         String
+  species      Species
+  breed        String
+  gender       Gender
+  birthDate    DateTime  @db.Date
+  weightKg     Float
+  notes        String?
+  seedKey      String?   @unique
+  archivedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  appointments Appointment[]
+  records      MedicalRecord[]
+  vaccinations Vaccination[]
+
+  @@index([ownerId, archivedAt, id])
+  @@index([species, birthDate])
+  @@map("pets")
+}
+
+model Veterinarian {
+  id           Int       @id @default(autoincrement())
+  userId       Int       @unique
+  user         User      @relation(fields: [userId], references: [id])
+  specialty    String
+  bio          String
+  active       Boolean   @default(true)
+  appointments Appointment[]
+  records      MedicalRecord[]
+  vaccinations Vaccination[]
+
+  @@map("veterinarians")
+}
+
+model Appointment {
+  id             Int               @id @default(autoincrement())
+  petId          Int
+  pet            Pet               @relation(fields: [petId], references: [id])
+  veterinarianId Int
+  veterinarian   Veterinarian     @relation(fields: [veterinarianId], references: [id])
+  startsAt       DateTime
+  reason         String
+  status         AppointmentStatus @default(PENDING)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  notifications  AppointmentNotification[]
+
+  @@index([petId, startsAt])
+  @@index([veterinarianId, startsAt])
+  @@map("appointments")
+}
+
+model AppointmentNotification {
+  id            Int               @id @default(autoincrement())
+  appointmentId Int
+  appointment   Appointment       @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  status        AppointmentStatus
+  createdAt     DateTime          @default(now())
+  readAt        DateTime?
+
+  @@unique([appointmentId, status])
+  @@map("appointment_notifications")
+}
+
+model MedicalRecord {
+  id             Int          @id @default(autoincrement())
+  petId          Int
+  pet            Pet          @relation(fields: [petId], references: [id])
+  veterinarianId Int
+  veterinarian   Veterinarian @relation(fields: [veterinarianId], references: [id])
+  visitDate      DateTime     @db.Date
+  diagnosis      String
+  treatment      String
+  notes          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([petId, visitDate])
+  @@map("medical_records")
+}
+
+model Vaccination {
+  id             Int          @id @default(autoincrement())
+  petId          Int
+  pet            Pet          @relation(fields: [petId], references: [id])
+  veterinarianId Int
+  veterinarian   Veterinarian @relation(fields: [veterinarianId], references: [id])
+  vaccine        String
+  vaccineKey     String
+  administeredOn DateTime     @db.Date
+  nextDueOn      DateTime?    @db.Date
+  reminderReads  ReminderRead[]
+
+  @@index([petId, vaccineKey, administeredOn])
+  @@map("vaccinations")
+}
+
+model ReminderRead {
+  userId        Int
+  user          User          @relation(fields: [userId], references: [id])
+  vaccinationId Int
+  vaccination   Vaccination   @relation(fields: [vaccinationId], references: [id])
+  dueOn         DateTime      @db.Date
+  state         ReminderState
+
+  @@id([userId, vaccinationId, dueOn, state])
+  @@map("reminder_reads")
+}

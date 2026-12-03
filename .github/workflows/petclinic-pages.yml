@@ -1,0 +1,83 @@
+name: Publish PetClinic to GitHub Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: petclinic-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v6
+      - name: Locate frontend
+        id: paths
+        run: |
+          if [ -f frontend/package-lock.json ]; then
+            echo 'frontend=frontend' >> "$GITHUB_OUTPUT"
+            echo 'subpath=' >> "$GITHUB_OUTPUT"
+          else
+            echo 'frontend=PetClinic/frontend' >> "$GITHUB_OUTPUT"
+            echo 'subpath=/PetClinic' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check out existing React Pages content
+        if: steps.paths.outputs.subpath != ''
+        uses: actions/checkout@v6
+        with:
+          ref: gh-pages
+          path: .existing-pages
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ steps.paths.outputs.frontend }}/package-lock.json
+      - uses: actions/configure-pages@v5
+        id: pages
+      - run: npm ci
+        working-directory: ${{ steps.paths.outputs.frontend }}
+      - name: Build and validate public API configuration
+        working-directory: ${{ steps.paths.outputs.frontend }}
+        env:
+          PAGES_BASE: ${{ steps.pages.outputs.base_path }}
+          PAGES_SUBPATH: ${{ steps.paths.outputs.subpath }}
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_ROUTER_MODE: hash
+        run: |
+          node -e 'const value = new URL(process.env.VITE_API_URL); if (value.protocol !== "https:" || value.username || value.password || value.search || value.hash || !/\/api\/v1\/?$/.test(value.pathname) || ["localhost", "127.0.0.1", "[::1]"].includes(value.hostname)) throw new Error("Set VITE_API_URL to the public HTTPS Express API, including /api/v1");'
+          npm run build -- --base "${PAGES_BASE%/}${PAGES_SUBPATH}/"
+      - name: Assemble Pages artifact
+        env:
+          FRONTEND_DIRECTORY: ${{ steps.paths.outputs.frontend }}
+          PAGES_SUBPATH: ${{ steps.paths.outputs.subpath }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/pages$PAGES_SUBPATH"
+          if [ -n "$PAGES_SUBPATH" ]; then
+            git -C .existing-pages archive HEAD -- . ':(exclude)PetClinic' | tar -xf - -C "$RUNNER_TEMP/pages"
+          fi
+          cp -a "$FRONTEND_DIRECTORY/dist/." "$RUNNER_TEMP/pages$PAGES_SUBPATH/"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/pages
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: publish

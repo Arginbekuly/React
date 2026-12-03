@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme static {
+    --color-primary: #10B981;
+    --color-secondary: #0F172A;
+    --color-background: #F8FAFC;
+    --color-card: #FFFFFF;
+    --font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@layer base {
+    body {
+        @apply bg-background font-sans text-secondary;
+    }
+}
+
+@page passport {
+    margin: 14mm;
+}
+
+@media print {
+    body:has(.pet-passport) #root > div {
+        display: block;
+        min-height: auto;
+        background: white;
+    }
+
+    body:has(.pet-passport) #root > div > :not(main),
+    main:has(.pet-passport) > section > header {
+        display: none;
+    }
+
+    main:has(.pet-passport) > section,
+    .pet-passport {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .pet-passport {
+        page: passport;
+    }
+
+    .pet-passport tr,
+    .pet-passport li {
+        break-inside: avoid;
+    }
+}
