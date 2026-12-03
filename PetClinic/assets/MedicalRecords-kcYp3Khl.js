@@ -1,0 +1,1 @@
+import e from"./Pets-BPPIfdtg.js";import{_ as t}from"./index-tQIgCXRG.js";var n=t();function r(){return(0,n.jsx)(e,{medical:!0})}export{r as default};
